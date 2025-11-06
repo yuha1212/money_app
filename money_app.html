@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Finance Tracker</title>
+<style>
+  body {
+    font-family: "Noto Sans JP", sans-serif;
+    background-color: #f6f8fb;
+    margin: 0;
+    padding: 0;
+    color: #0a2540;
+  }
+  header {
+    text-align: center;
+    background-color: #0a2540;
+    color: white;
+    padding: 15px 0;
+    font-size: 1.4em;
+    letter-spacing: 1px;
+  }
+  .page {
+    display: none;
+    padding: 20px;
+    max-width: 600px;
+    margin: auto;
+  }
+  .active {
+    display: block;
+  }
+  h2 {
+    color: #0a2540;
+    border-left: 4px solid #1a73e8;
+    padding-left: 8px;
+  }
+  input, select, button {
+    width: 100%;
+    padding: 10px;
+    margin-top: 8px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e0;
+    box-sizing: border-box;
+    font-size: 1em;
+  }
+  button {
+    background-color: #1a73e8;
+    color: white;
+    font-weight: bold;
+    border: none;
+    margin-top: 15px;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+  button:hover {
+    background-color: #155bb5;
+  }
+  .summary-box {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    text-align: center;
+    margin-top: 20px;
+  }
+  .summary-item {
+    margin: 10px 0;
+    font-size: 1.2em;
+  }
+  .table-container {
+    overflow-x: auto;
+    margin-top: 10px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 5px;
+  }
+  th, td {
+    padding: 10px;
+    border-bottom: 1px solid #d0d7de;
+    text-align: left;
+  }
+  th {
+    background: #e3eaf5;
+  }
+  #nav {
+    position: fixed;
+    bottom: 0;
+    width: 100%;
+    background: #ffffff;
+    border-top: 1px solid #d0d7de;
+    display: flex;
+    justify-content: space-around;
+    box-shadow: 0 -2px 5px rgba(0,0,0,0.05);
+  }
+  #nav button {
+    flex: 1;
+    background: none;
+    color: #0a2540;
+    border: none;
+    padding: 12px 0;
+    font-size: 1em;
+  }
+  #nav button.active {
+    border-top: 3px solid #1a73e8;
+    color: #1a73e8;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+
+<header>💼 My Finance Tracker</header>
+
+<!-- 🏠 ホーム -->
+<div class="page active" id="home">
+  <h2>今月のサマリー</h2>
+  <div class="summary-box">
+    <div class="summary-item">💰 合計貯金：<span id="totalSavings">0</span> 円</div>
+    <div class="summary-item">📈 今月の収入：<span id="monthIncome">0</span> 円</div>
+    <div class="summary-item">💸 今月の出費：<span id="monthExpense">0</span> 円</div>
+  </div>
+</div>
+
+<!-- ✏️ 入力 -->
+<div class="page" id="input">
+  <h2>データ入力</h2>
+  <label>年月：</label>
+  <input type="month" id="month">
+  <label>日付：</label>
+  <input type="date" id="date">
+  <label>種類：</label>
+  <select id="type">
+    <option value="income">収入</option>
+    <option value="expense">出費</option>
+  </select>
+  <label>内容：</label>
+  <input type="text" id="desc" placeholder="例：お小遣い、昼食、バイト代">
+  <label>金額：</label>
+  <input type="number" id="amount" placeholder="例：3000">
+  <button onclick="addRecord()">登録する</button>
+</div>
+
+<!-- 📋 一覧 -->
+<div class="page" id="list">
+  <h2>記録一覧</h2>
+  <div class="table-container">
+    <table id="recordTable">
+      <thead>
+        <tr><th>日付</th><th>種類</th><th>内容</th><th>金額(円)</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 🎯 目標 -->
+<div class="page" id="goal">
+  <h2>目標設定</h2>
+  <label>買いたいもの：</label>
+  <input type="text" id="goalItem">
+  <label>目標金額：</label>
+  <input type="number" id="goalAmount">
+  <button onclick="setGoal()">目標を登録</button>
+  <div class="summary-box">
+    <div id="goalDisplay">まだ目標が設定されていません。</div>
+  </div>
+</div>
+
+<!-- 下ナビゲーション -->
+<div id="nav">
+  <button class="active" onclick="showPage('home', this)">🏠 ホーム</button>
+  <button onclick="showPage('input', this)">✏️ 入力</button>
+  <button onclick="showPage('list', this)">📋 一覧</button>
+  <button onclick="showPage('goal', this)">🎯 目標</button>
+</div>
+
+<script>
+let records = JSON.parse(localStorage.getItem("records")) || [];
+let goal = JSON.parse(localStorage.getItem("goal")) || null;
+
+function showPage(id, btn) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  document.querySelectorAll("#nav button").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  updateHome();
+  updateTable();
+  updateGoalDisplay();
+}
+
+function addRecord() {
+  const month = document.getElementById("month").value;
+  const date = document.getElementById("date").value;
+  const type = document.getElementById("type").value;
+  const desc = document.getElementById("desc").value;
+  const amount = parseInt(document.getElementById("amount").value);
+  if (!month || !date || !desc || !amount) return alert("すべての項目を入力してください。");
+
+  records.push({month, date, type, desc, amount});
+  localStorage.setItem("records", JSON.stringify(records));
+  alert("登録しました！");
+  document.getElementById("desc").value = "";
+  document.getElementById("amount").value = "";
+  updateHome();
+  updateTable();
+}
+
+function updateHome() {
+  const now = new Date();
+  const ym = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+  const monthData = records.filter(r => r.month === ym);
+  const income = monthData.filter(r => r.type === "income").reduce((a,b)=>a+b.amount,0);
+  const expense = monthData.filter(r => r.type === "expense").reduce((a,b)=>a+b.amount,0);
+  const savings = income - expense;
+  document.getElementById("monthIncome").textContent = income;
+  document.getElementById("monthExpense").textContent = expense;
+  document.getElementById("totalSavings").textContent = savings;
+}
+
+function updateTable() {
+  const tbody = document.querySelector("#recordTable tbody");
+  tbody.innerHTML = "";
+  records.forEach(r => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${r.date}</td><td>${r.type==="income"?"収入":"出費"}</td><td>${r.desc}</td><td>${r.amount}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function setGoal() {
+  const item = document.getElementById("goalItem").value;
+  const amount = parseInt(document.getElementById("goalAmount").value);
+  if (!item || !amount) return alert("目標を入力してください。");
+  goal = {item, amount};
+  localStorage.setItem("goal", JSON.stringify(goal));
+  updateGoalDisplay();
+}
+
+function updateGoalDisplay() {
+  if (!goal) return;
+  const totalIncome = records.filter(r=>r.type==="income").reduce((a,b)=>a+b.amount,0);
+  const totalExpense = records.filter(r=>r.type==="expense").reduce((a,b)=>a+b.amount,0);
+  const current = totalIncome - totalExpense;
+  const remaining = goal.amount - current;
+  document.getElementById("goalDisplay").innerHTML =
+    remaining > 0
+      ? `「${goal.item}」を買うにはあと <b>${remaining}</b> 円必要です。`
+      : `🎉 おめでとう！「${goal.item}」を買えるだけの貯金があります！`;
+}
+
+// 初期表示
+updateHome();
+updateTable();
+updateGoalDisplay();
+</script>
+</body>
+</html>
